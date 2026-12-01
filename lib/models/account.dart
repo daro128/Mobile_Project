@@ -1,23 +1,15 @@
-enum AccountType { cash, savings, checking }
-
 class Account {
-  final String id;
-  final String name;
-  final AccountType type;
-  final double balance;
+  String id;
+  String providerId;
+  String name;
+  String? accountNumber;
+  double balance;
 
   Account({
     required this.id,
+    required this.providerId,
     required this.name,
-    required this.type,
+    this.accountNumber,
     required this.balance,
   });
-
-  Account updateAccount({String? name, AccountType? type, double? balance}) =>
-      Account(
-        id: id,
-        name: name ?? this.name,
-        type: type ?? this.type,
-        balance: balance ?? this.balance,
-      );
 }
