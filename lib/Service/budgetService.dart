@@ -1,4 +1,3 @@
-
 import '../models/budget.dart';
 import '../models/transaction.dart';
 
@@ -7,12 +6,9 @@ class BudgetService {
 
   List<Budget> get budgets => List.unmodifiable(_budgets);
 
-  // Find budget
-  Budget? _findBudget(String id) {
-    for (var budget in _budgets) {
-      if (budget.id == id) {
-        return budget;
-      }
+  Budget? getBudgetById(String id) {
+    for (final budget in _budgets) {
+      if (budget.id == id) return budget;
     }
     return null;
   }
@@ -22,30 +18,17 @@ class BudgetService {
     required int month,
     required int year,
   }) {
-    for (var budget in _budgets) {
+    for (final budget in _budgets) {
       if (budget.categoryId == categoryId &&
           budget.month == month &&
-          budget.year == year) {
-        return budget;
-      }
+          budget.year == year) return budget;
     }
     return null;
   }
 
-  void _validateLimit(double limit) {
-    if (limit <= 0) {
-      throw Exception('Budget limit must be positive');
-    }
-  }
-
   void _validateDate(int month, int year) {
-    if (month < 1 || month > 12) {
-      throw Exception('Invalid month');
-    }
-
-    if (year < 1) {
-      throw Exception('Invalid year');
-    }
+    if (month < 1 || month > 12) throw Exception('Invalid month');
+    if (year < 1) throw Exception('Invalid year');
   }
 
   void addBudget({
@@ -55,96 +38,50 @@ class BudgetService {
     required int month,
     required int year,
   }) {
-    if (id.trim().isEmpty) {
-      throw Exception('Budget ID cannot be empty');
-    }
-
-    if (categoryId.trim().isEmpty) {
-      throw Exception('Category ID cannot be empty');
-    }
-
-    _validateLimit(limit);
+    if (id.trim().isEmpty) throw Exception('Budget ID cannot be empty');
+    if (categoryId.trim().isEmpty) throw Exception('Category ID cannot be empty');
+    if (limit <= 0) throw Exception('Budget limit must be greater than zero');
     _validateDate(month, year);
-
-    if (_findBudget(id) != null) {
-      throw Exception('Budget ID already exists');
-    }
-
-    if (getBudgetByCategory(
-          categoryId: categoryId,
-          month: month,
-          year: year,
-        ) !=
-        null) {
+    if (getBudgetById(id) != null) throw Exception('Budget ID already exists');
+    if (getBudgetByCategory(categoryId: categoryId, month: month, year: year) != null) {
       throw Exception('Budget for this category already exists');
     }
-
-    _budgets.add(
-      Budget(
-        id: id,
-        categoryId: categoryId,
-        limit: limit,
-        month: month,
-        year: year,
-      ),
-    );
+    _budgets.add(Budget(
+      id: id, categoryId: categoryId, limit: limit, month: month, year: year,
+    ));
   }
 
   void updateBudget({required String id, double? newLimit}) {
-    final index = _budgets.indexWhere((budget) => budget.id == id);
-
-    if (index == -1) {
-      throw Exception('Budget not found');
+    final index = _budgets.indexWhere((b) => b.id == id);
+    if (index == -1) throw Exception('Budget not found');
+    if (newLimit != null && newLimit <= 0) {
+      throw Exception('Budget limit must be greater than zero');
     }
-
-    if (newLimit != null) {
-      _validateLimit(newLimit);
-    }
-
-    _budgets[index] = _budgets[index].updateBudget(limit: newLimit);
+    if (newLimit != null) _budgets[index].limit = newLimit;
   }
 
-  // Delete budget
   void deleteBudget(String id) {
-    final index = _budgets.indexWhere((budget) => budget.id == id);
-
-    if (index == -1) {
-      throw Exception('Budget not found');
-    }
-
+    final index = _budgets.indexWhere((b) => b.id == id);
+    if (index == -1) throw Exception('Budget not found');
     _budgets.removeAt(index);
   }
 
-  List<Budget> getBudgetsByMonth({
-    required int month,
-    required int year,
-  }) {
-    return _budgets
-        .where(
-          (budget) => budget.month == month && budget.year == year,
-        )
-        .toList();
-  }
+  List<Budget> getBudgetsByMonth({required int month, required int year}) =>
+      List.unmodifiable(_budgets.where((b) => b.month == month && b.year == year));
 
   double getCategorySpending({
     required String categoryId,
     required List<Transaction> transactions,
     required int month,
     required int year,
-  }) {
-    double total = 0;
-
-    for (var transaction in transactions) {
-      if (transaction.categoryId == categoryId &&
-          transaction.type == TransactionType.expense &&
-          transaction.date.month == month &&
-          transaction.date.year == year) {
-        total += transaction.amount;
-      }
-    }
-
-    return total;
-  }
+  }) =>
+      transactions
+          .where((t) =>
+              t.categoryId == categoryId &&
+              t.type == TransactionType.expense &&
+              t.date.month == month &&
+              t.date.year == year)
+          .fold(0.0, (total, t) => total + t.amount);
 
   double getBudgetProgress({
     required String categoryId,
@@ -152,24 +89,11 @@ class BudgetService {
     required int month,
     required int year,
   }) {
-    final budget = getBudgetByCategory(
-      categoryId: categoryId,
-      month: month,
-      year: year,
-    );
-
-    if (budget == null) {
-      throw Exception('Budget not found');
-    }
-
-    final spending = getCategorySpending(
-      categoryId: categoryId,
-      transactions: transactions,
-      month: month,
-      year: year,
-    );
-
-    return spending / budget.limit;
+    final budget = getBudgetByCategory(categoryId: categoryId, month: month, year: year);
+    if (budget == null) throw Exception('Budget not found');
+    return getCategorySpending(
+      categoryId: categoryId, transactions: transactions, month: month, year: year,
+    ) / budget.limit;
   }
 
   double getRemainingBudget({
@@ -178,24 +102,11 @@ class BudgetService {
     required int month,
     required int year,
   }) {
-    final budget = getBudgetByCategory(
-      categoryId: categoryId,
-      month: month,
-      year: year,
+    final budget = getBudgetByCategory(categoryId: categoryId, month: month, year: year);
+    if (budget == null) throw Exception('Budget not found');
+    return budget.limit - getCategorySpending(
+      categoryId: categoryId, transactions: transactions, month: month, year: year,
     );
-
-    if (budget == null) {
-      throw Exception('Budget not found');
-    }
-
-    final spending = getCategorySpending(
-      categoryId: categoryId,
-      transactions: transactions,
-      month: month,
-      year: year,
-    );
-
-    return budget.limit - spending;
   }
 
   bool isBudgetExceeded({
@@ -203,14 +114,8 @@ class BudgetService {
     required List<Transaction> transactions,
     required int month,
     required int year,
-  }) {
-    final progress = getBudgetProgress(
-      categoryId: categoryId,
-      transactions: transactions,
-      month: month,
-      year: year,
-    );
-
-    return progress > 1;
-  }
+  }) =>
+      getBudgetProgress(
+        categoryId: categoryId, transactions: transactions, month: month, year: year,
+      ) > 1;
 }

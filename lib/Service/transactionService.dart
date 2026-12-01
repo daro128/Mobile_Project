@@ -1,232 +1,138 @@
+
 import '../models/transaction.dart';
 import 'accountService.dart';
+import 'categoryService.dart';
 
 class TransactionService {
   final List<Transaction> _transactions = [];
   final AccountService _accountService;
+  final CategoryService _categoryService;
 
-  TransactionService({required AccountService accountService})
-      : _accountService = accountService;
+  TransactionService({
+    required AccountService accountService,
+    required CategoryService categoryService,
+  })  : _accountService = accountService,
+        _categoryService = categoryService;
 
   List<Transaction> get transactions => List.unmodifiable(_transactions);
 
-  Transaction _findTransaction(String id) {
-    for (var transaction in _transactions) {
-      if (transaction.id == id) {
-        return transaction;
-      }
+  Transaction? getTransactionById(String id) {
+    for (final transaction in _transactions) {
+      if (transaction.id == id) return transaction;
     }
-
-    throw Exception('Transaction not found>:');
+    return null;
   }
 
-  void _validateAmount(double amount) {
-    if (amount <= 0) {
-      throw Exception('Transaction amount must be positive>:');
-    }
-  }
-
-  void _updateAccountBalance(String accountId, double amount) {
-    final account = _accountService.getAccountById(accountId);
-
-    if (account == null) {
-      throw Exception('Account not found>:');
+  void _validate(Transaction transaction) {
+    if (transaction.id.trim().isEmpty) {
+      throw Exception('Transaction ID cannot be empty');
     }
 
-    final newBalance = account.balance + amount;
-
-    if (newBalance < 0) {
-      throw Exception('Insufficient balance>:');
+    if (transaction.accountId.trim().isEmpty ||
+        _accountService.getAccountById(transaction.accountId) == null) {
+      throw Exception('Account not found');
     }
 
-    _accountService.updateAccount(account.updateAccount(balance: newBalance));
-  }
+    final category =
+        _categoryService.getCategoryById(transaction.categoryId);
 
-  void _applyTransaction(Transaction transaction, {bool reverse = false}) {
-    double amount = reverse ? -transaction.amount : transaction.amount;
+    if (category == null) {
+      throw Exception('Category not found');
+    }
 
-    if (transaction.type == TransactionType.income) {
-      _updateAccountBalance(transaction.accountId, amount);
-    } else if (transaction.type == TransactionType.expense) {
-      _updateAccountBalance(transaction.accountId, -amount);
-    } else if (transaction.type == TransactionType.transfer) {
-      final fromAccountId =
-          reverse ? transaction.targetAccountId! : transaction.accountId;
+    if (category.type.name != transaction.type.name) {
+      throw Exception('Category type does not match transaction type');
+    }
 
-      final toAccountId =
-          reverse ? transaction.accountId : transaction.targetAccountId!;
-
-      _accountService.transferMoney(
-        fromAccountId: fromAccountId,
-        toAccountId: toAccountId,
-        amount: transaction.amount,
-      );
+    if (transaction.amount <= 0) {
+      throw Exception('Transaction amount must be greater than zero');
     }
   }
 
   void addTransaction(Transaction transaction) {
-    _validateAmount(transaction.amount);
-
-    if (transaction.id.trim().isEmpty) {
-      throw Exception('Transaction ID cannot be empty>:');
-    }
+    _validate(transaction);
 
     if (_transactions.any((item) => item.id == transaction.id)) {
-      throw Exception('Transaction ID already exists>:');
+      throw Exception('Transaction ID already exists');
     }
-
-    if (transaction.accountId.trim().isEmpty) {
-      throw Exception('Account ID cannot be empty>:');
-    }
-
-    if (transaction.type == TransactionType.transfer) {
-      if (transaction.targetAccountId == null ||
-          transaction.targetAccountId!.trim().isEmpty) {
-        throw Exception('Target account is required for transfer>:');
-      }
-
-      if (transaction.accountId == transaction.targetAccountId) {
-        throw Exception('Cannot transfer to the same account>:');
-      }
-    }
-
-    if (transaction.type != TransactionType.transfer &&
-        (transaction.categoryId == null ||
-            transaction.categoryId!.trim().isEmpty)) {
-      throw Exception('Category is required>:');
-    }
-
-    _applyTransaction(transaction);
 
     _transactions.add(transaction);
-  }
-
-  Transaction getTransactionById(String id) {
-    return _findTransaction(id);
   }
 
   void updateTransaction({
     required String id,
     double? amount,
     String? categoryId,
+    TransactionType? type,
     DateTime? date,
     String? note,
   }) {
-    final index = _transactions.indexWhere(
-      (transaction) => transaction.id == id,
-    );
+    final transaction = getTransactionById(id);
 
-    if (index == -1) {
-      throw Exception('Transaction not found>:');
+    if (transaction == null) {
+      throw Exception('Transaction not found');
     }
 
-    if (amount != null) {
-      _validateAmount(amount);
+    if (amount != null && amount <= 0) {
+      throw Exception('Transaction amount must be greater than zero');
     }
 
-    final transaction = _transactions[index];
+    final newCategoryId = categoryId ?? transaction.categoryId;
+    final newType = type ?? transaction.type;
 
-    if (transaction.type != TransactionType.transfer &&
-        categoryId != null &&
-        categoryId.trim().isEmpty) {
-      throw Exception('Category cannot be empty>:');
+    final category = _categoryService.getCategoryById(newCategoryId);
+
+    if (category == null) {
+      throw Exception('Category not found');
     }
 
-    final updatedTransaction = Transaction(
-      id: transaction.id,
-      accountId: transaction.accountId,
-      targetAccountId: transaction.targetAccountId,
-      categoryId: categoryId ?? transaction.categoryId,
-      type: transaction.type,
-      amount: amount ?? transaction.amount,
-      date: date ?? transaction.date,
-      note: note ?? transaction.note,
-    );
-
-    _applyTransaction(transaction, reverse: true);
-
-    try {
-      _applyTransaction(updatedTransaction);
-      _transactions[index] = updatedTransaction;
-    } catch (e) {
-      _applyTransaction(transaction);
-      rethrow;
+    if (category.type.name != newType.name) {
+      throw Exception('Category type does not match transaction type');
     }
+
+    if (amount != null) transaction.amount = amount;
+    if (categoryId != null) transaction.categoryId = categoryId;
+    if (type != null) transaction.type = type;
+    if (date != null) transaction.date = date;
+    if (note != null) transaction.note = note;
   }
 
   void deleteTransaction(String id) {
-    final index = _transactions.indexWhere(
-      (transaction) => transaction.id == id,
-    );
+    final index = _transactions.indexWhere((t) => t.id == id);
 
     if (index == -1) {
-      throw Exception('Transaction not found>:');
+      throw Exception('Transaction not found');
     }
-
-    _applyTransaction(_transactions[index], reverse: true);
 
     _transactions.removeAt(index);
   }
 
-  List<Transaction> getTransactionsByAccount(String accountId) {
-    return _transactions
-        .where(
-          (transaction) =>
-              transaction.accountId == accountId ||
-              transaction.targetAccountId == accountId,
-        )
-        .toList();
-  }
+  List<Transaction> getTransactionsByAccount(String accountId) =>
+      List.unmodifiable(_transactions.where((t) => t.accountId == accountId));
 
-  List<Transaction> getTransactionsByCategory(String categoryId) {
-    return _transactions
-        .where((transaction) => transaction.categoryId == categoryId)
-        .toList();
-  }
+  List<Transaction> getTransactionsByCategory(String categoryId) =>
+      List.unmodifiable(_transactions.where((t) => t.categoryId == categoryId));
 
-  List<Transaction> getTransactionsByType(TransactionType type) {
-    return _transactions
-        .where((transaction) => transaction.type == type)
-        .toList();
-  }
+  List<Transaction> getTransactionsByType(TransactionType type) =>
+      List.unmodifiable(_transactions.where((t) => t.type == type));
 
   List<Transaction> getTransactionsByMonth({
     required int month,
     required int year,
-  }) {
-    return _transactions
-        .where(
-          (transaction) =>
-              transaction.date.month == month && transaction.date.year == year,
-        )
-        .toList();
-  }
+  }) =>
+      List.unmodifiable(_transactions.where(
+        (t) => t.date.month == month && t.date.year == year,
+      ));
 
-  double getTotalIncome({required int month, required int year}) {
-    double total = 0;
+  double getTotalIncome({required int month, required int year}) =>
+      _totalByType(TransactionType.income, month, year);
 
-    for (var transaction in _transactions) {
-      if (transaction.type == TransactionType.income &&
-          transaction.date.month == month &&
-          transaction.date.year == year) {
-        total += transaction.amount;
-      }
-    }
+  double getTotalExpense({required int month, required int year}) =>
+      _totalByType(TransactionType.expense, month, year);
 
-    return total;
-  }
-
-  double getTotalExpense({required int month, required int year}) {
-    double total = 0;
-
-    for (var transaction in _transactions) {
-      if (transaction.type == TransactionType.expense &&
-          transaction.date.month == month &&
-          transaction.date.year == year) {
-        total += transaction.amount;
-      }
-    }
-
-    return total;
-  }
+  double _totalByType(TransactionType type, int month, int year) =>
+      _transactions
+          .where((t) =>
+              t.type == type && t.date.month == month && t.date.year == year)
+          .fold(0.0, (total, t) => total + t.amount);
 }
