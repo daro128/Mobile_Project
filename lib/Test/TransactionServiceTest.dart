@@ -1,157 +1,170 @@
 import 'package:test/test.dart';
-
 import '../models/account.dart';
+import '../models/bank_provider.dart';
+import '../models/category.dart';
 import '../models/transaction.dart';
 import '../service/accountService.dart';
+import '../service/bankProviderService.dart';
+import '../service/categoryService.dart';
 import '../service/transactionService.dart';
 
 void main() {
   group('TransactionService', () {
-    // Add transaction
-    test('adds an income transaction and increases account balance', () {
-      final accountService = AccountService();
-      final transactionService = TransactionService(accountService: accountService);
+    test('records an expense linked to an account and category', () {
+      final providers = BankProviderService();
+      final accounts = AccountService(providerService: providers);
+      final categories = CategoryService();
+      final service = TransactionService(accountService: accounts, categoryService: categories);
 
-      accountService.addAccount(Account(id: 'A1', name: 'Cash', type: AccountType.cash, balance: 500));
+      providers.addProvider(BankProvider(id: 'P1', name: 'ABA'));
+      accounts.addAccount(Account(id: 'A1', providerId: 'P1', name: 'Savings', balance: 500));
+      categories.addCategory(Category(id: 'C1', name: 'Food', type: CategoryType.expense));
 
-      transactionService.addTransaction(Transaction(id: 'T1', accountId: 'A1', categoryId: 'C1', type: TransactionType.income, amount: 200, date: DateTime(2026, 11, 18)));
-
-      expect(accountService.getAccountById('A1')!.balance, 700);
-      expect(transactionService.transactions.length, 1);
+      service.addTransaction(Transaction(
+        id: 'T1', accountId: 'A1', categoryId: 'C1',
+        type: TransactionType.expense, amount: 100, date: DateTime(2026, 11, 18),
+      ));
+      expect(service.transactions.length, 1);
+      expect(service.getTransactionsByAccount('A1').length, 1);
     });
 
-    test('adds an expense transaction and decreases account balance', () {
-      final accountService = AccountService();
-      final transactionService = TransactionService(accountService: accountService);
+    test('recording an expense does not change the manually entered account balance', () {
+      final providers = BankProviderService();
+      final accounts = AccountService(providerService: providers);
+      final categories = CategoryService();
+      final service = TransactionService(accountService: accounts, categoryService: categories);
 
-      accountService.addAccount(Account(id: 'A1', name: 'Cash', type: AccountType.cash, balance: 500));
+      providers.addProvider(BankProvider(id: 'P1', name: 'ABA'));
+      accounts.addAccount(Account(id: 'A1', providerId: 'P1', name: 'Savings', balance: 500));
+      categories.addCategory(Category(id: 'C1', name: 'Food', type: CategoryType.expense));
 
-      transactionService.addTransaction(Transaction(id: 'T1', accountId: 'A1', categoryId: 'C1', type: TransactionType.expense, amount: 100, date: DateTime(2026, 11, 18)));
-
-      expect(accountService.getAccountById('A1')!.balance, 400);
+      service.addTransaction(Transaction(
+        id: 'T1', accountId: 'A1', categoryId: 'C1',
+        type: TransactionType.expense, amount: 100, date: DateTime(2026, 11, 18),
+      ));
+      expect(accounts.getAccountById('A1')!.balance, 500);
     });
 
-    test('cannot add expense with insufficient balance', () {
-      final accountService = AccountService();
-      final transactionService = TransactionService(accountService: accountService);
+    test('rejects transaction with unknown account', () {
+      final accounts = AccountService(providerService: BankProviderService());
+      final categories = CategoryService();
+      final service = TransactionService(accountService: accounts, categoryService: categories);
 
-      accountService.addAccount(Account(id: 'A1', name: 'Cash', type: AccountType.cash, balance: 100));
+      categories.addCategory(Category(id: 'C1', name: 'Food', type: CategoryType.expense));
 
-      expect(() => transactionService.addTransaction(Transaction(id: 'T1', accountId: 'A1', categoryId: 'C1', type: TransactionType.expense, amount: 200, date: DateTime(2026, 11, 18))), throwsException);
-
-      expect(accountService.getAccountById('A1')!.balance, 100);
-      expect(transactionService.transactions, isEmpty);
+      expect(() => service.addTransaction(Transaction(
+        id: 'T1', accountId: 'A9', categoryId: 'C1',
+        type: TransactionType.expense, amount: 100, date: DateTime(2026, 11, 18),
+      )), throwsException);
     });
 
-    test('cannot add transaction with duplicate ID', () {
-      final accountService = AccountService();
-      final transactionService = TransactionService(accountService: accountService);
+    test('rejects non-positive amount', () {
+      final providers = BankProviderService();
+      final accounts = AccountService(providerService: providers);
+      final categories = CategoryService();
+      final service = TransactionService(accountService: accounts, categoryService: categories);
 
-      accountService.addAccount(Account(id: 'A1', name: 'Cash', type: AccountType.cash, balance: 500));
+      providers.addProvider(BankProvider(id: 'P1', name: 'ABA'));
+      accounts.addAccount(Account(id: 'A1', providerId: 'P1', name: 'Savings', balance: 500));
+      categories.addCategory(Category(id: 'C1', name: 'Food', type: CategoryType.expense));
 
-      final transaction = Transaction(id: 'T1', accountId: 'A1', categoryId: 'C1', type: TransactionType.income, amount: 100, date: DateTime(2026, 11, 18));
-
-      transactionService.addTransaction(transaction);
-
-      expect(() => transactionService.addTransaction(transaction), throwsException);
+      expect(() => service.addTransaction(Transaction(
+        id: 'T1', accountId: 'A1', categoryId: 'C1',
+        type: TransactionType.expense, amount: 0, date: DateTime(2026, 11, 18),
+      )), throwsException);
     });
 
-    // Transfer transaction
-    test('transfers money between two accounts', () {
-      final accountService = AccountService();
-      final transactionService = TransactionService(accountService: accountService);
+    test('rejects unknown category', () {
+      final providers = BankProviderService();
+      final accounts = AccountService(providerService: providers);
+      final categories = CategoryService();
+      final service = TransactionService(accountService: accounts, categoryService: categories);
 
-      accountService.addAccount(Account(id: 'A1', name: 'Cash', type: AccountType.cash, balance: 500));
-      accountService.addAccount(Account(id: 'A2', name: 'Savings', type: AccountType.savings, balance: 100));
+      providers.addProvider(BankProvider(id: 'P1', name: 'ABA'));
+      accounts.addAccount(Account(id: 'A1', providerId: 'P1', name: 'Savings', balance: 500));
 
-      transactionService.addTransaction(Transaction(id: 'T1', accountId: 'A1', targetAccountId: 'A2', type: TransactionType.transfer, amount: 200, date: DateTime(2026, 11, 18)));
-
-      expect(accountService.getAccountById('A1')!.balance, 300);
-      expect(accountService.getAccountById('A2')!.balance, 300);
+      expect(() => service.addTransaction(Transaction(
+        id: 'T1', accountId: 'A1', categoryId: 'C1',
+        type: TransactionType.expense, amount: 100, date: DateTime(2026, 11, 18),
+      )), throwsException);
     });
 
-    test('cannot transfer money to the same account', () {
-      final accountService = AccountService();
-      final transactionService = TransactionService(accountService: accountService);
+    test('rejects category with wrong transaction type', () {
+      final providers = BankProviderService();
+      final accounts = AccountService(providerService: providers);
+      final categories = CategoryService();
+      final service = TransactionService(accountService: accounts, categoryService: categories);
 
-      accountService.addAccount(Account(id: 'A1', name: 'Cash', type: AccountType.cash, balance: 500));
+      providers.addProvider(BankProvider(id: 'P1', name: 'ABA'));
+      accounts.addAccount(Account(id: 'A1', providerId: 'P1', name: 'Savings', balance: 500));
+      categories.addCategory(Category(id: 'C1', name: 'Food', type: CategoryType.expense));
 
-      expect(() => transactionService.addTransaction(Transaction(id: 'T1', accountId: 'A1', targetAccountId: 'A1', type: TransactionType.transfer, amount: 100, date: DateTime(2026, 11, 18))), throwsException);
+      expect(() => service.addTransaction(Transaction(
+        id: 'T1', accountId: 'A1', categoryId: 'C1',
+        type: TransactionType.income, amount: 100, date: DateTime(2026, 11, 18),
+      )), throwsException);
     });
 
-    // Update transaction
-    test('updates transaction amount and recalculates balance', () {
-      final accountService = AccountService();
-      final transactionService = TransactionService(accountService: accountService);
+    test('rejects duplicate transaction ID', () {
+      final providers = BankProviderService();
+      final accounts = AccountService(providerService: providers);
+      final categories = CategoryService();
+      final service = TransactionService(accountService: accounts, categoryService: categories);
 
-      accountService.addAccount(Account(id: 'A1', name: 'Cash', type: AccountType.cash, balance: 500));
+      providers.addProvider(BankProvider(id: 'P1', name: 'ABA'));
+      accounts.addAccount(Account(id: 'A1', providerId: 'P1', name: 'Savings', balance: 500));
+      categories.addCategory(Category(id: 'C1', name: 'Food', type: CategoryType.expense));
 
-      transactionService.addTransaction(Transaction(id: 'T1', accountId: 'A1', categoryId: 'C1', type: TransactionType.expense, amount: 100, date: DateTime(2026, 11, 18)));
-
-      transactionService.updateTransaction(id: 'T1', amount: 50);
-
-      expect(accountService.getAccountById('A1')!.balance, 450);
-      expect(transactionService.getTransactionById('T1').amount, 50);
+      final item = Transaction(
+        id: 'T1', accountId: 'A1', categoryId: 'C1',
+        type: TransactionType.expense, amount: 100, date: DateTime(2026, 11, 18),
+      );
+      service.addTransaction(item);
+      expect(() => service.addTransaction(item), throwsException);
     });
 
-    test('cannot update transaction with invalid amount', () {
-      final accountService = AccountService();
-      final transactionService = TransactionService(accountService: accountService);
+    test('updates transaction and deletes it', () {
+      final providers = BankProviderService();
+      final accounts = AccountService(providerService: providers);
+      final categories = CategoryService();
+      final service = TransactionService(accountService: accounts, categoryService: categories);
 
-      accountService.addAccount(Account(id: 'A1', name: 'Cash', type: AccountType.cash, balance: 500));
+      providers.addProvider(BankProvider(id: 'P1', name: 'ABA'));
+      accounts.addAccount(Account(id: 'A1', providerId: 'P1', name: 'Savings', balance: 500));
+      categories.addCategory(Category(id: 'C1', name: 'Food', type: CategoryType.expense));
 
-      transactionService.addTransaction(Transaction(id: 'T1', accountId: 'A1', categoryId: 'C1', type: TransactionType.expense, amount: 100, date: DateTime(2026, 11, 18)));
-
-      expect(() => transactionService.updateTransaction(id: 'T1', amount: -50), throwsException);
-
-      expect(accountService.getAccountById('A1')!.balance, 400);
+      service.addTransaction(Transaction(
+        id: 'T1', accountId: 'A1', categoryId: 'C1',
+        type: TransactionType.expense, amount: 100, date: DateTime(2026, 11, 18),
+      ));
+      service.updateTransaction(id: 'T1', amount: 75, note: 'Lunch');
+      expect(service.getTransactionById('T1')!.amount, 75);
+      expect(service.getTransactionById('T1')!.note, 'Lunch');
+      service.deleteTransaction('T1');
+      expect(service.transactions, isEmpty);
     });
 
-    // Delete transaction
-    test('deletes transaction and restores account balance', () {
-      final accountService = AccountService();
-      final transactionService = TransactionService(accountService: accountService);
+    test('calculates monthly income and expenses', () {
+      final providers = BankProviderService();
+      final accounts = AccountService(providerService: providers);
+      final categories = CategoryService();
+      final service = TransactionService(accountService: accounts, categoryService: categories);
+      
+      providers.addProvider(BankProvider(id: 'P1', name: 'ABA'));
+      accounts.addAccount(Account(id: 'A1', providerId: 'P1', name: 'Savings', balance: 500));
+      categories.addCategory(Category(id: 'C1', name: 'Salary', type: CategoryType.income));
+      categories.addCategory(Category(id: 'C2', name: 'Food', type: CategoryType.expense));
 
-      accountService.addAccount(Account(id: 'A1', name: 'Cash', type: AccountType.cash, balance: 500));
-
-      transactionService.addTransaction(Transaction(id: 'T1', accountId: 'A1', categoryId: 'C1', type: TransactionType.expense, amount: 100, date: DateTime(2026, 11, 18)));
-
-      transactionService.deleteTransaction('T1');
-
-      expect(accountService.getAccountById('A1')!.balance, 500);
-      expect(transactionService.transactions, isEmpty);
-    });
-
-    test('cannot delete transaction that does not exist', () {
-      final accountService = AccountService();
-      final transactionService = TransactionService(accountService: accountService);
-
-      expect(() => transactionService.deleteTransaction('T1'), throwsException);
-    });
-
-    // Get transactions
-    test('gets transactions by account', () {
-      final accountService = AccountService();
-      final transactionService = TransactionService(accountService: accountService);
-
-      accountService.addAccount(Account(id: 'A1', name: 'Cash', type: AccountType.cash, balance: 500));
-
-      transactionService.addTransaction(Transaction(id: 'T1', accountId: 'A1', categoryId: 'C1', type: TransactionType.income, amount: 100, date: DateTime(2026, 11, 18)));
-
-      expect(transactionService.getTransactionsByAccount('A1').length, 1);
-    });
-
-    test('calculates total income and expense by month', () {
-      final accountService = AccountService();
-      final transactionService = TransactionService(accountService: accountService);
-
-      accountService.addAccount(Account(id: 'A1', name: 'Cash', type: AccountType.cash, balance: 500));
-
-      transactionService.addTransaction(Transaction(id: 'T1', accountId: 'A1', categoryId: 'C1', type: TransactionType.income, amount: 200, date: DateTime(2026, 11, 5)));
-      transactionService.addTransaction(Transaction(id: 'T2', accountId: 'A1', categoryId: 'C2', type: TransactionType.expense, amount: 50, date: DateTime(2026, 11, 10)));
-
-      expect(transactionService.getTotalIncome(month: 11, year: 2026), 200);
-      expect(transactionService.getTotalExpense(month: 11, year: 2026), 50);
+      service.addTransaction(Transaction(
+        id: 'T1', accountId: 'A1', categoryId: 'C1',
+        type: TransactionType.income, amount: 200, date: DateTime(2026, 11, 5),
+      ));
+      service.addTransaction(Transaction(
+        id: 'T2', accountId: 'A1', categoryId: 'C2',
+        type: TransactionType.expense, amount: 50, date: DateTime(2026, 11, 10),
+      ));
+      expect(service.getTotalIncome(month: 11, year: 2026), 200);
+      expect(service.getTotalExpense(month: 11, year: 2026), 50);
     });
   });
 }

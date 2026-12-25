@@ -1,6 +1,6 @@
 import 'package:test/test.dart';
-import '../lib/models/category.dart';
-import '../lib/service/categoryService.dart';
+import '/models/category.dart';
+import '/service/categoryService.dart';
 
 void main() {
   group('CategoryService', () {

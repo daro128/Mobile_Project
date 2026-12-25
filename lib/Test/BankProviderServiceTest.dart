@@ -1,6 +1,6 @@
 import 'package:test/test.dart';
-import '../lib/models/bank_provider.dart';
-import '../lib/service/bankProviderService.dart';
+import '/models/bank_provider.dart';
+import '/service/bankProviderService.dart';
 
 void main() {
   group('BankProviderService', () {

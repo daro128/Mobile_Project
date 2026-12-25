@@ -1,115 +1,133 @@
-
 import 'package:test/test.dart';
-
-import '../models/account.dart';
-import '../service/accountService.dart';
+import '/models/account.dart';
+import '/models/bank_provider.dart';
+import '/service/accountService.dart';
+import '/service/bankProviderService.dart';
 
 void main() {
   group('AccountService', () {
-    // Add account
-    test('adds a new account', () {
-      final accountService = AccountService();
+    test('adds an account under a provider', () {
+      final providers = BankProviderService();
+      providers.addProvider(BankProvider(id: 'P1', name: 'ABA'));
+      final service = AccountService(providerService: providers);
 
-      accountService.addAccount(Account(id: 'A1', name: 'Cash', type: AccountType.cash, balance: 500));
-
-      expect(accountService.accounts.length, 1);
-      expect(accountService.getAccountById('A1')!.balance, 500);
+      service.addAccount(Account(
+        id: 'A1',
+        providerId: 'P1',
+        name: 'Savings',
+        accountNumber: '1234',
+        balance: 500,
+      ));
+      expect(service.accounts.length, 1);
+      expect(service.getAccountById('A1')!.providerId, 'P1');
+      expect(service.getAccountById('A1')!.balance, 500);
     });
 
-    test('cannot add account with duplicate ID', () {
-      final accountService = AccountService();
+    test('updates account fields directly through the service', () {
+      final providers = BankProviderService();
+      providers.addProvider(BankProvider(id: 'P1', name: 'ABA'));
+      final service = AccountService(providerService: providers);
 
-      accountService.addAccount(Account(id: 'A1', name: 'Cash', type: AccountType.cash, balance: 500));
-
-      expect(() => accountService.addAccount(Account(id: 'A1', name: 'Savings', type: AccountType.savings, balance: 100)), throwsException);
+      service.addAccount(Account(
+        id: 'A1',
+        providerId: 'P1',
+        name: 'Savings',
+        balance: 500,
+      ));
+      service.updateAccount(id: 'A1', name: 'Checking', balance: 900);
+      expect(service.getAccountById('A1')!.name, 'Checking');
+      expect(service.getAccountById('A1')!.balance, 900);
     });
 
-    test('cannot add account with empty name', () {
-      final accountService = AccountService();
+    test('allows multiple accounts under one provider', () {
+      final providers = BankProviderService();
+      providers.addProvider(BankProvider(id: 'P1', name: 'ABA'));
+      final service = AccountService(providerService: providers);
 
-      expect(() => accountService.addAccount(Account(id: 'A1', name: '  ', type: AccountType.cash, balance: 500)), throwsException);
+      service.addAccount(
+          Account(id: 'A1', providerId: 'P1', name: 'Savings', balance: 500));
+      service.addAccount(
+          Account(id: 'A2', providerId: 'P1', name: 'Checking', balance: 300));
+      expect(service.getAccountsByProvider('P1').length, 2);
     });
 
-    test('cannot add account with negative balance', () {
-      final accountService = AccountService();
+    test('calculates total balance across providers', () {
+      final providers = BankProviderService();
+      providers.addProvider(BankProvider(id: 'P1', name: 'ABA'));
+      providers.addProvider(BankProvider(id: 'P2', name: 'ACLEDA'));
+      final service = AccountService(providerService: providers);
 
-      expect(() => accountService.addAccount(Account(id: 'A1', name: 'Cash', type: AccountType.cash, balance: -100)), throwsException);
+      service.addAccount(
+          Account(id: 'A1', providerId: 'P1', name: 'Savings', balance: 500));
+      service.addAccount(
+          Account(id: 'A2', providerId: 'P2', name: 'Personal', balance: 250));
+      expect(service.totalBalance, 750);
     });
 
-    // Update account
-    test('updates an existing account', () {
-      final accountService = AccountService();
+    test('rejects account with unknown provider', () {
+      final providers = BankProviderService();
+      providers.addProvider(BankProvider(id: 'P1', name: 'ABA'));
+      final service = AccountService(providerService: providers);
 
-      accountService.addAccount(Account(id: 'A1', name: 'Cash', type: AccountType.cash, balance: 500));
-
-      accountService.updateAccount(Account(id: 'A1', name: 'My Cash', type: AccountType.cash, balance: 700));
-
-      expect(accountService.getAccountById('A1')!.name, 'My Cash');
-      expect(accountService.getAccountById('A1')!.balance, 700);
+      expect(
+          () => service.addAccount(
+                Account(
+                    id: 'A1', providerId: 'P9', name: 'Savings', balance: 500),
+              ),
+          throwsException);
     });
 
-    test('cannot update account that does not exist', () {
-      final accountService = AccountService();
+    test('rejects empty account name', () {
+      final providers = BankProviderService();
+      providers.addProvider(BankProvider(id: 'P1', name: 'ABA'));
+      final service = AccountService(providerService: providers);
 
-      expect(() => accountService.updateAccount(Account(id: 'A1', name: 'Cash', type: AccountType.cash, balance: 500)), throwsException);
+      expect(
+          () => service.addAccount(
+                Account(id: 'A1', providerId: 'P1', name: ' ', balance: 500),
+              ),
+          throwsException);
     });
 
-    test('cannot update account with negative balance', () {
-      final accountService = AccountService();
+    test('rejects negative balance', () {
+      final providers = BankProviderService();
+      providers.addProvider(BankProvider(id: 'P1', name: 'ABA'));
+      final service = AccountService(providerService: providers);
 
-      accountService.addAccount(Account(id: 'A1', name: 'Cash', type: AccountType.cash, balance: 500));
-
-      expect(() => accountService.updateAccount(Account(id: 'A1', name: 'Cash', type: AccountType.cash, balance: -100)), throwsException);
+      expect(
+          () => service.addAccount(
+                Account(
+                    id: 'A1', providerId: 'P1', name: 'Savings', balance: -1),
+              ),
+          throwsException);
     });
 
-    // Delete account
-    test('deletes an existing account', () {
-      final accountService = AccountService();
+    test('rejects duplicate account ID', () {
+      final providers = BankProviderService();
+      providers.addProvider(BankProvider(id: 'P1', name: 'ABA'));
+      final service = AccountService(providerService: providers);
 
-      accountService.addAccount(Account(id: 'A1', name: 'Cash', type: AccountType.cash, balance: 500));
-
-      accountService.deleteAccount('A1');
-
-      expect(accountService.accounts, isEmpty);
+      service.addAccount(
+          Account(id: 'A1', providerId: 'P1', name: 'Savings', balance: 500));
+      expect(
+          () => service.addAccount(
+                Account(
+                    id: 'A1', providerId: 'P1', name: 'Checking', balance: 100),
+              ),
+          throwsException);
     });
 
-    test('cannot delete account that does not exist', () {
-      final accountService = AccountService();
+    test('account list cannot be modified directly', () {
+      final providers = BankProviderService();
+      providers.addProvider(BankProvider(id: 'P1', name: 'ABA'));
+      final service = AccountService(providerService: providers);
 
-      expect(() => accountService.deleteAccount('A1'), throwsException);
-    });
-
-    // Transfer money
-    test('transfers money between two accounts', () {
-      final accountService = AccountService();
-
-      accountService.addAccount(Account(id: 'A1', name: 'Cash', type: AccountType.cash, balance: 500));
-      accountService.addAccount(Account(id: 'A2', name: 'Savings', type: AccountType.savings, balance: 100));
-
-      accountService.transferMoney(fromAccountId: 'A1', toAccountId: 'A2', amount: 200);
-
-      expect(accountService.getAccountById('A1')!.balance, 300);
-      expect(accountService.getAccountById('A2')!.balance, 300);
-    });
-
-    test('cannot transfer money with insufficient balance', () {
-      final accountService = AccountService();
-
-      accountService.addAccount(Account(id: 'A1', name: 'Cash', type: AccountType.cash, balance: 100));
-      accountService.addAccount(Account(id: 'A2', name: 'Savings', type: AccountType.savings, balance: 100));
-
-      expect(() => accountService.transferMoney(fromAccountId: 'A1', toAccountId: 'A2', amount: 200), throwsException);
-
-      expect(accountService.getAccountById('A1')!.balance, 100);
-      expect(accountService.getAccountById('A2')!.balance, 100);
-    });
-
-    test('cannot transfer money to the same account', () {
-      final accountService = AccountService();
-
-      accountService.addAccount(Account(id: 'A1', name: 'Cash', type: AccountType.cash, balance: 500));
-
-      expect(() => accountService.transferMoney(fromAccountId: 'A1', toAccountId: 'A1', amount: 100), throwsException);
+      expect(
+          () => service.accounts.add(
+                Account(
+                    id: 'A1', providerId: 'P1', name: 'Savings', balance: 100),
+              ),
+          throwsUnsupportedError);
     });
   });
 }
