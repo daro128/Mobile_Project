@@ -22,13 +22,3 @@ class Transaction {
   bool isInMonth(DateTime month) =>
       date.year == month.year && date.month == month.month;
 }
-
-double addMoney(double left, double right) {
-  final a = (left * 100).roundToDouble();
-  final b = (right * 100).roundToDouble();
-  final cents = a + b;
-  if (cents.isFinite && a / 100 == left && b / 100 == right) {
-    return cents / 100;
-  }
-  return left + right;
-}
