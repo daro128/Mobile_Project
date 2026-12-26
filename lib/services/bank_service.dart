@@ -155,7 +155,9 @@ class BankService extends ChangeNotifier {
     return List.unmodifiable(_accounts);
   }
 
-  List<BankAccount> getAccountsByProvider(String providerId) {
+  List<BankAccount> getAccountsByProvider(String? providerId) {
+    if (providerId == null) return getBankAccounts();
+
     final List<BankAccount> result = [];
     for (final account in _accounts) {
       if (account.providerId == providerId) {
@@ -284,6 +286,37 @@ class BankService extends ChangeNotifier {
 
   List<Transaction> getTransactionsByAccount(String accountId) {
     return getTransactions(accountId: accountId);
+  }
+
+  // Keep every month available even when other filters hide all its entries.
+  List<DateTime> getTransactionMonths() {
+    final months = <DateTime>{};
+    for (final transaction in _transactions) {
+      final date = transaction.date;
+      months.add(DateTime(date.year, date.month));
+    }
+    return months.toList()..sort((a, b) => b.compareTo(a));
+  }
+
+  ({double income, double expenses, double net}) summarizeTransactions(
+    List<Transaction> history,
+  ) {
+    double income = 0;
+    double expenses = 0;
+
+    for (final transaction in history.reversed) {
+      if (transaction.type == TransactionType.income) {
+        income = addMoney(income, transaction.amount);
+      } else {
+        expenses = addMoney(expenses, transaction.amount);
+      }
+    }
+
+    return (
+      income: income,
+      expenses: expenses,
+      net: addMoney(income, -expenses),
+    );
   }
 
   double getMonthlyTotal(TransactionType type, DateTime month) {
