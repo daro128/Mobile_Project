@@ -1,4 +1,3 @@
-import 'package:bank_app/widgets/common/sub_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
@@ -127,8 +126,30 @@ class MissingPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return const SubScreen('Item unavailable', children: [
-      Text('This item is not available in the current simulation.'),
-    ]);
+    const content =
+        Text('This item is not available in the current simulation.');
+
+    return Scaffold(
+      backgroundColor: Colors.grey.shade100,
+      appBar: AppBar(
+        backgroundColor: Colors.white,
+        leading: BackButton(onPressed: () => context.pop()),
+        title: const Text('Item unavailable'),
+        centerTitle: false,
+      ),
+      body: SafeArea(
+        child: Center(
+          child: SizedBox(
+            width: 640,
+            height: double.infinity,
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.all(16),
+              keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+              child: content,
+            ),
+          ),
+        ),
+      ),
+    );
   }
 }
