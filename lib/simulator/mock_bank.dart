@@ -34,6 +34,9 @@ class MockBank {
   }
 
   void start() {
+    if (_timer != null) {
+      return;
+    }
     _timer = Timer.periodic(interval, (timer) {
       generateTransaction();
     });

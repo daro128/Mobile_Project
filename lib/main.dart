@@ -30,7 +30,6 @@ class _PocketBankAppState extends State<PocketBankApp> {
   @override
   void dispose() {
     router.dispose();
-    accounts.dispose();
     super.dispose();
   }
 

@@ -20,10 +20,6 @@ void main() {
     service = BankService();
   });
 
-  tearDown(() {
-    service.dispose();
-  });
-
   test('loads default providers without creating accounts', () {
     expect(service.getBankProviders(), isEmpty);
     service.addDefaultProviders();

@@ -9,7 +9,7 @@ import '../../widgets/common/details_card.dart';
 import '../../widgets/common/panel.dart';
 import '../../widgets/transactions/transaction_list.dart';
 
-class ProviderDetailsScreen extends StatelessWidget {
+class ProviderDetailsScreen extends StatefulWidget {
   final BankService accounts;
   final BankProvider bank;
 
@@ -20,7 +20,22 @@ class ProviderDetailsScreen extends StatelessWidget {
   });
 
   @override
+  State<ProviderDetailsScreen> createState() {
+    return ProviderDetailsScreenState();
+  }
+}
+
+class ProviderDetailsScreenState extends State<ProviderDetailsScreen> {
+  void refreshProvider(String providerId) {
+    if (mounted && widget.bank.id == providerId) {
+      setState(() {});
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final accounts = widget.accounts;
+    final bank = widget.bank;
     final bankAccounts = accounts.getAccountsByProvider(bank.id);
     final total = accounts.getTotalBalance(providerId: bank.id);
 
@@ -121,12 +136,18 @@ class AccountDetailsScreen extends StatefulWidget {
 
   @override
   State<AccountDetailsScreen> createState() {
-    return _AccountDetailsScreenState();
+    return AccountDetailsScreenState();
   }
 }
 
-class _AccountDetailsScreenState extends State<AccountDetailsScreen> {
+class AccountDetailsScreenState extends State<AccountDetailsScreen> {
   bool showAll = false;
+
+  void refreshAccount(String accountId) {
+    if (mounted && widget.accountId == accountId) {
+      setState(() {});
+    }
+  }
 
   @override
   Widget build(BuildContext context) {

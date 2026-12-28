@@ -15,34 +15,53 @@ import 'transactions/transactions_screen.dart';
 class MainTabs extends StatefulWidget {
   final BankService accounts;
   final String tab;
+  final ValueChanged<Transaction> onTransaction;
 
-  const MainTabs({super.key, required this.accounts, required this.tab});
+  const MainTabs({
+    super.key,
+    required this.accounts,
+    required this.tab,
+    required this.onTransaction,
+  });
 
   @override
   State<MainTabs> createState() {
-    return _MainTabsState();
+    return MainTabsState();
   }
 }
 
-class _MainTabsState extends State<MainTabs> {
-  late final BankService accounts;
+class MainTabsState extends State<MainTabs> {
   late final MockBank simulator;
   StreamSubscription<Transaction>? subscription;
 
   @override
   void initState() {
     super.initState();
-    accounts = widget.accounts;
-    accounts.addListener(refresh);
-    final hasAccounts = accounts.getBankAccounts().isNotEmpty;
+    final hasAccounts = widget.accounts.getBankAccounts().isNotEmpty;
     final interval = hasAccounts ? const Duration(minutes: 1) : defaultInterval;
-    simulator = MockBank(accounts, interval: interval);
+    simulator = MockBank(widget.accounts, interval: interval);
     startSimulator();
   }
 
   void startSimulator() {
-    subscription =
-        simulator.simulateTransactions().listen(accounts.processTransaction);
+    if (subscription != null) {
+      return;
+    }
+    subscription = simulator.simulateTransactions().listen(handleTransaction);
+  }
+
+  void handleTransaction(Transaction transaction) {
+    if (!mounted) {
+      return;
+    }
+    widget.accounts.processTransaction(transaction);
+    setState(() {});
+    widget.onTransaction(transaction);
+  }
+
+  void stopSimulator() {
+    subscription?.cancel();
+    subscription = null;
   }
 
   void toggleSimulator() {
@@ -50,26 +69,26 @@ class _MainTabsState extends State<MainTabs> {
       if (subscription == null) {
         startSimulator();
       } else {
-        subscription!.cancel();
-        subscription = null;
+        stopSimulator();
       }
     });
   }
 
   void refresh() {
-    // BankService notifies us when a form or the simulator changes the data.
-    setState(() {});
+    if (mounted) {
+      setState(() {});
+    }
   }
 
   @override
   void dispose() {
-    subscription?.cancel();
-    accounts.removeListener(refresh);
+    stopSimulator();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
+    final accounts = widget.accounts;
     int index = tabs.indexOf(widget.tab);
     if (index == -1) {
       index = 0;

@@ -15,19 +15,27 @@ import '../../widgets/common/panel.dart';
 class BudgetFormScreen extends StatefulWidget {
   final BudgetService budgets;
   final BudgetCategory? category;
-  const BudgetFormScreen(this.budgets, {super.key, this.category});
+  final VoidCallback onSaved;
+  const BudgetFormScreen(this.budgets,
+      {super.key, this.category, required this.onSaved});
 
   @override
   State<BudgetFormScreen> createState() {
-    return _BudgetFormScreenState();
+    return BudgetFormScreenState();
   }
 }
 
-class _BudgetFormScreenState extends State<BudgetFormScreen> {
+class BudgetFormScreenState extends State<BudgetFormScreen> {
   final formKey = GlobalKey<FormState>();
   final List<BudgetCategory> availableCategories = [];
   String? categoryId;
   String limitInput = '';
+
+  void refreshSpending(String? changedCategoryId) {
+    if (mounted && categoryId == changedCategoryId) {
+      setState(() {});
+    }
+  }
 
   bool get editing {
     return widget.category != null;
@@ -71,6 +79,7 @@ class _BudgetFormScreenState extends State<BudgetFormScreen> {
       return;
     }
     widget.budgets.setMonthlyBudget(categoryId!, parseMoney(limitInput)!);
+    widget.onSaved();
     final message = editing
         ? 'Budget updated successfully.'
         : 'Budget created successfully.';

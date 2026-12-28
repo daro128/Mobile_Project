@@ -1,5 +1,4 @@
 double addMoney(double left, double right) {
-
   final leftCents = (left * 100).roundToDouble();
   final rightCents = (right * 100).roundToDouble();
   final totalCents = leftCents + rightCents;

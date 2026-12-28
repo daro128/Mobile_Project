@@ -36,7 +36,9 @@ class BudgetsScreen extends StatelessWidget {
       padding: const EdgeInsets.all(20),
       children: [
         Row(children: [
-          const Expanded(child: Text('Budgets',style: TextStyle(fontWeight: FontWeight.bold,fontSize: 20))),
+          const Expanded(
+              child: Text('Budgets',
+                  style: TextStyle(fontWeight: FontWeight.bold, fontSize: 20))),
           TextButton.icon(
             style: TextButton.styleFrom(foregroundColor: Colors.black),
             onPressed: () {
@@ -74,18 +76,18 @@ class BudgetsScreen extends StatelessWidget {
   }
 
   Widget budgetCard(BuildContext context, BudgetCategory category) {
-    final spent = accounts.budgets.getMonthlySpending(category.id);
+    final budgets = accounts.budgets;
+    final spent = budgets.getMonthlySpending(category.id);
     final limit = category.monthlyLimit!;
-    final ratio = spent / limit;
-    final overBudget = spent > limit;
-    final nearLimit = ratio >= 0.9;
-    String status = '${formatMoney(limit - spent)} remaining';
-    if (overBudget) {
-      status = '${formatMoney(spent - limit)} over budget';
-    } else if (nearLimit) {
+    final remaining = budgets.getRemainingBudget(category.id)!;
+    final progress = budgets.getBudgetProgress(category.id)!;
+    String status = '${formatMoney(remaining)} remaining';
+    if (remaining < 0) {
+      status = '${formatMoney(-remaining)} over budget';
+    } else if (progress >= 90) {
       status += ' — Approaching limit';
     }
-    final percentage = '${(ratio * 100).round()}%';
+    final percentage = '${progress.round()}%';
     return Card(
       color: Colors.white,
       child: InkWell(
@@ -106,7 +108,7 @@ class BudgetsScreen extends StatelessWidget {
                 trailing: const Icon(Icons.edit_outlined, size: 18),
               ),
               const SizedBox(height: 8),
-              budgetProgress(ratio, height: 8),
+              budgetProgress(progress / 100, height: 8),
               const SizedBox(height: 10),
               Text('$percentage used • $status'),
             ],

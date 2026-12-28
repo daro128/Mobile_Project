@@ -12,23 +12,8 @@ class BudgetSummary extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    double total = 0;
-    double spent = 0;
-    int exceeded = 0;
-    for (final category in budgets.getCategories()) {
-      final limit = category.monthlyLimit;
-      if (limit == null) {
-        continue;
-      }
-      final spending = budgets.getMonthlySpending(category.id);
-      total = addMoney(total, limit);
-      spent = addMoney(spent, spending);
-      if (spending > limit) {
-        exceeded++;
-      }
-    }
-    final remaining = addMoney(total, -spent);
-    final ratio = total == 0 ? 0.0 : spent / total;
+    final summary = budgets.summarizeBudgets();
+    final ratio = summary.total == 0 ? 0.0 : summary.spent / summary.total;
     final percent = '${(ratio * 100).round()}%';
 
     return Panel(
@@ -42,11 +27,12 @@ class BudgetSummary extends StatelessWidget {
             ),
           Row(
             children: [
-              SummaryValue(
-                  showTitle ? 'Total Budget' : 'Budget', formatMoney(total)),
-              SummaryValue(
-                  showTitle ? 'Total Spent' : 'Spent', formatMoney(spent)),
-              SummaryValue('Remaining', formatMoney(remaining), end: true),
+              SummaryValue(showTitle ? 'Total Budget' : 'Budget',
+                  formatMoney(summary.total)),
+              SummaryValue(showTitle ? 'Total Spent' : 'Spent',
+                  formatMoney(summary.spent)),
+              SummaryValue('Remaining', formatMoney(summary.remaining),
+                  end: true),
             ],
           ),
           const SizedBox(height: 14),
@@ -57,7 +43,8 @@ class BudgetSummary extends StatelessWidget {
             spacing: 8,
             children: [
               Text('$percent of monthly limit used'),
-              if (!showTitle && exceeded > 0) Text('$exceeded Over Budget'),
+              if (!showTitle && summary.exceeded > 0)
+                Text('${summary.exceeded} Over Budget'),
             ],
           ),
         ],

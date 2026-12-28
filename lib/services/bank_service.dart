@@ -1,5 +1,3 @@
-import 'package:flutter/foundation.dart';
-
 import '../data/default_data.dart' show defaultProviders;
 import '../models/bank_account.dart';
 import '../models/bank_provider.dart';
@@ -8,23 +6,13 @@ import '../utils/format_money.dart';
 import '../utils/provider_name.dart';
 import 'budget_service.dart';
 
-class BankService extends ChangeNotifier {
+class BankService {
   final List<BankProvider> _providers = [];
   final List<BankAccount> _accounts = [];
   final List<Transaction> _transactions = [];
 
-  late final BudgetService budgets;
-
-  BankService() {
-    budgets = BudgetService(_transactions);
-    budgets.addListener(notifyListeners);
-  }
-
-  @override
-  void dispose() {
-    budgets.dispose();
-    super.dispose();
-  }
+  // Both services use the same transaction history.
+  late final BudgetService budgets = BudgetService(_transactions);
 
   // Bank providers
   List<BankProvider> getAvailableProviders() {
@@ -59,7 +47,6 @@ class BankService extends ChangeNotifier {
       return 'Enter a custom bank name.';
     }
     if (selected == null || selected.isCustom) {
-      // Reserve both the short and full names of built-in banks.
       for (final provider in defaultProviders) {
         if (_matchesProviderName(provider, name)) {
           return duplicate;
@@ -108,7 +95,6 @@ class BankService extends ChangeNotifier {
       throw FormatException(error);
     }
     _providers.add(provider);
-    notifyListeners();
   }
 
   List<BankProvider> getBankProviders() {
@@ -139,7 +125,6 @@ class BankService extends ChangeNotifier {
       throw Exception('Initial balance must be finite and non-negative');
     }
     _accounts.add(account);
-    notifyListeners();
   }
 
   int _requireAccountIndex(String id) {
@@ -239,7 +224,6 @@ class BankService extends ChangeNotifier {
       balance: balance,
     );
     _transactions.add(transaction);
-    notifyListeners();
   }
 
   Transaction? getTransactionById(String id) {
@@ -288,7 +272,6 @@ class BankService extends ChangeNotifier {
     return getTransactions(accountId: accountId);
   }
 
-  // Keep every month available even when other filters hide all its entries.
   List<DateTime> getTransactionMonths() {
     final months = <DateTime>{};
     for (final transaction in _transactions) {

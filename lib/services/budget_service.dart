@@ -1,11 +1,9 @@
-import 'package:flutter/foundation.dart';
-
 import '../data/default_data.dart';
 import '../models/budget_category.dart';
 import '../models/transaction.dart';
 import '../utils/format_money.dart';
 
-class BudgetService extends ChangeNotifier {
+class BudgetService {
   final Iterable<Transaction> _history;
   // Only the monthly limits can change.
   final List<BudgetCategory> _categories =
@@ -60,7 +58,6 @@ class BudgetService extends ChangeNotifier {
       type: category.type,
       monthlyLimit: limit,
     );
-    notifyListeners();
   }
 
   double getMonthlySpending(String id, {DateTime? referenceDate}) {
@@ -108,5 +105,31 @@ class BudgetService extends ChangeNotifier {
   bool isBudgetExceeded(String id, {DateTime? referenceDate}) {
     final remaining = getRemainingBudget(id, referenceDate: referenceDate);
     return remaining != null && remaining < 0;
+  }
+
+  ({double total, double spent, double remaining, int exceeded})
+      summarizeBudgets({DateTime? referenceDate}) {
+    final month = referenceDate ?? DateTime.now();
+    double total = 0;
+    double spent = 0;
+    int exceeded = 0;
+    for (final category in _categories) {
+      final limit = category.monthlyLimit;
+      if (limit == null) {
+        continue;
+      }
+      final spending = getMonthlySpending(category.id, referenceDate: month);
+      total = addMoney(total, limit);
+      spent = addMoney(spent, spending);
+      if (spending > limit) {
+        exceeded++;
+      }
+    }
+    return (
+      total: total,
+      spent: spent,
+      remaining: addMoney(total, -spent),
+      exceeded: exceeded,
+    );
   }
 }

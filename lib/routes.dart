@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
+import 'models/transaction.dart';
 import 'screens/banks/add_account_screen.dart';
 import 'screens/banks/add_provider_screen.dart';
 import 'screens/banks/bank_details_screen.dart';
@@ -13,14 +14,31 @@ import 'services/bank_service.dart';
 GoRouter createRouter(BankService accounts) {
   final budgets = accounts.budgets;
 
-  // Rebuild open detail pages when the simulator or a form changes the data.
-  Widget livePage(WidgetBuilder buildPage) {
-    return ListenableBuilder(
-      listenable: accounts,
-      builder: (context, child) {
-        return buildPage(context);
-      },
-    );
+  // Pushed pages are separate from the tabs. Each key belongs to this router
+  // and has a currentState only while its screen is mounted.
+  final tabsKey = GlobalKey<MainTabsState>();
+  final providerKey = GlobalKey<ProviderDetailsScreenState>();
+  final accountKey = GlobalKey<AccountDetailsScreenState>();
+  final budgetKey = GlobalKey<BudgetFormScreenState>();
+
+  void refreshTabs() {
+    tabsKey.currentState?.refresh();
+  }
+
+  void accountAdded(String providerId) {
+    refreshTabs();
+    providerKey.currentState?.refreshProvider(providerId);
+  }
+
+  void refreshOpenPages(Transaction transaction) {
+    final account = accounts.getAccountById(transaction.accountId);
+    if (account != null) {
+      providerKey.currentState?.refreshProvider(account.providerId);
+      accountKey.currentState?.refreshAccount(account.id);
+    }
+    if (transaction.type == TransactionType.expense) {
+      budgetKey.currentState?.refreshSpending(transaction.categoryId);
+    }
   }
 
   return GoRouter(
@@ -36,13 +54,18 @@ GoRouter createRouter(BankService accounts) {
           final tab = state.uri.queryParameters['tab'] ??
               state.uri.pathSegments.elementAtOrNull(1) ??
               'home';
-          return MainTabs(accounts: accounts, tab: tab);
+          return MainTabs(
+            key: tabsKey,
+            accounts: accounts,
+            tab: tab,
+            onTransaction: refreshOpenPages,
+          );
         },
         routes: [
           GoRoute(
             path: 'banks/add',
             builder: (context, state) {
-              return AddProviderScreen(accounts);
+              return AddProviderScreen(accounts, onSaved: refreshTabs);
             },
           ),
           GoRoute(
@@ -53,8 +76,7 @@ GoRouter createRouter(BankService accounts) {
               if (bank == null) {
                 return const MissingPage();
               }
-              return livePage(
-                  (context) => ProviderDetailsScreen(accounts, bank));
+              return ProviderDetailsScreen(accounts, bank, key: providerKey);
             },
             routes: [
               GoRoute(
@@ -64,7 +86,7 @@ GoRouter createRouter(BankService accounts) {
                   if (accounts.getProviderById(id) == null) {
                     return const MissingPage();
                   }
-                  return AddAccountScreen(accounts, id);
+                  return AddAccountScreen(accounts, id, onSaved: accountAdded);
                 },
               ),
               GoRoute(
@@ -76,8 +98,7 @@ GoRouter createRouter(BankService accounts) {
                       account.providerId != state.pathParameters['bankId']) {
                     return const MissingPage();
                   }
-                  return livePage(
-                      (context) => AccountDetailsScreen(accounts, id));
+                  return AccountDetailsScreen(accounts, id, key: accountKey);
                 },
               ),
             ],
@@ -96,7 +117,8 @@ GoRouter createRouter(BankService accounts) {
           GoRoute(
             path: 'budgets/create',
             builder: (context, state) {
-              return livePage((context) => BudgetFormScreen(budgets));
+              return BudgetFormScreen(budgets,
+                  key: budgetKey, onSaved: refreshTabs);
             },
           ),
           GoRoute(
@@ -111,8 +133,12 @@ GoRouter createRouter(BankService accounts) {
               if (category == null || category.monthlyLimit == null) {
                 return const MissingPage();
               }
-              return livePage(
-                  (context) => BudgetFormScreen(budgets, category: category));
+              return BudgetFormScreen(
+                budgets,
+                key: budgetKey,
+                category: category,
+                onSaved: refreshTabs,
+              );
             },
           ),
         ],

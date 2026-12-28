@@ -28,10 +28,6 @@ void main() {
     stream = bank.simulateTransactions();
   });
 
-  tearDown(() {
-    accounts.dispose();
-  });
-
   test('uses a five-second interval and rejects invalid intervals', () {
     expect(MockBank(accounts).interval, const Duration(seconds: 5));
     expect(() => MockBank(accounts, interval: Duration.zero), throwsException);
@@ -127,6 +123,26 @@ void main() {
     final next = await stream.first;
     expect(first.id, '1');
     expect(next.id, '2');
+  });
+
+  test('starting twice still stops the timer when the subscription ends',
+      () async {
+    accounts.addBankAccount(abaSavings);
+    final bank = MockBank(accounts, interval: interval);
+    final transactions = bank.simulateTransactions();
+    final firstEvent = transactions.first;
+    bank.start();
+    final first = await firstEvent;
+    accounts.processTransaction(first);
+
+    // A second timer would keep generating IDs while the bank is paused.
+    await Future.delayed(const Duration(milliseconds: 20));
+    final second = await transactions.first;
+    accounts.processTransaction(second);
+
+    expect(first.id, '1');
+    expect(second.id, '2');
+    expect(accounts.getTransactions(), [first, second]);
   });
 }
 

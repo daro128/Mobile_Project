@@ -8,7 +8,8 @@ import '../../widgets/banks/provider_display.dart';
 
 class AddProviderScreen extends StatefulWidget {
   final BankService accounts;
-  const AddProviderScreen(this.accounts, {super.key});
+  final VoidCallback onSaved;
+  const AddProviderScreen(this.accounts, {super.key, required this.onSaved});
 
   @override
   State<AddProviderScreen> createState() {
@@ -40,6 +41,7 @@ class _AddProviderScreenState extends State<AddProviderScreen> {
       selected: selectedProvider,
       customName: customName,
     );
+    widget.onSaved();
     context.pop(provider);
     showSuccess(context, 'Bank provider added successfully.');
   }

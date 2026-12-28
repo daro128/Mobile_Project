@@ -29,7 +29,8 @@ class BanksScreen extends StatelessWidget {
     return ListView(
       padding: const EdgeInsets.all(20),
       children: [
-        const Text('Banks',style: TextStyle(fontWeight: FontWeight.bold,fontSize: 20)),
+        const Text('Banks',
+            style: TextStyle(fontWeight: FontWeight.bold, fontSize: 20)),
         const SizedBox(height: 14),
         BalanceCard(
           title: 'Combined Balance',

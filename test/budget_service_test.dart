@@ -32,10 +32,6 @@ void main() {
     budgets = accounts.budgets;
   });
 
-  tearDown(() {
-    accounts.dispose();
-  });
-
   test('categories are read-only and start without limits', () {
     final categories = budgets.getCategories();
     expect(categories, defaultCategories);
@@ -96,6 +92,29 @@ void main() {
     budgets.setMonthlyBudget('food', 120);
     expect(budgets.getRemainingBudget('food', referenceDate: november), 90);
     expect(budgets.getBudgetProgress('food', referenceDate: november), 25);
+  });
+
+  test('monthly summary updates after spending, editing and clearing', () {
+    budgets.setMonthlyBudget('food', 20);
+    budgets.setMonthlyBudget('transport', 50);
+    addTransaction(accounts, 't1', 30);
+    addTransaction(accounts, 't2', 5, category: 'transport');
+    addTransaction(accounts, 't3', 40, date: december);
+
+    final summary = budgets.summarizeBudgets(referenceDate: november);
+    expect(summary.total, 70);
+    expect(summary.spent, 35);
+    expect(summary.remaining, 35);
+    expect(summary.exceeded, 1);
+
+    budgets.setMonthlyBudget('food', 35);
+    expect(budgets.summarizeBudgets(referenceDate: november).exceeded, 0);
+    budgets.setMonthlyBudget('food', null);
+    final afterClear = budgets.summarizeBudgets(referenceDate: november);
+    expect(afterClear.total, 50);
+    expect(afterClear.spent, 5);
+    expect(afterClear.remaining, 45);
+    expect(accounts.getTransactions(), hasLength(3));
   });
 
   test('warns only after spending exceeds the limit', () {

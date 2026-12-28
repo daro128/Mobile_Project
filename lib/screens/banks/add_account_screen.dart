@@ -8,11 +8,13 @@ import '../../utils/format_money.dart';
 class AddAccountScreen extends StatefulWidget {
   final BankService accounts;
   final String providerId;
+  final ValueChanged<String> onSaved;
 
   const AddAccountScreen(
     this.accounts,
     this.providerId, {
     super.key,
+    required this.onSaved,
   });
 
   @override
@@ -46,6 +48,7 @@ class _AddAccountScreenState extends State<AddAccountScreen> {
       ),
     );
 
+    widget.onSaved(providerId);
     context.pop();
   }
 

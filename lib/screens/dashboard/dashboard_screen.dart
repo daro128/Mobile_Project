@@ -67,7 +67,10 @@ class DashboardScreen extends StatelessWidget {
           crossAxisAlignment: WrapCrossAlignment.center,
           spacing: 8,
           children: [
-            const Text('PocketBank',style: TextStyle(fontWeight: FontWeight.bold,fontSize: 20),),
+            const Text(
+              'PocketBank',
+              style: TextStyle(fontWeight: FontWeight.bold, fontSize: 20),
+            ),
             SimulatorButton(active: active, onToggle: onToggle),
           ],
         ),
